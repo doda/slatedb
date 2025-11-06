@@ -870,15 +870,20 @@ impl Db {
         K: AsRef<[u8]> + Send,
         T: RangeBounds<K> + Send,
     {
-        let start = range
-            .start_bound()
-            .map(|b| Bytes::copy_from_slice(b.as_ref()));
-        let end = range
-            .end_bound()
-            .map(|b| Bytes::copy_from_slice(b.as_ref()));
-        let range = (start, end);
+        use std::ops::Bound::{Excluded, Included, Unbounded};
+        let start = match range.start_bound() {
+            Included(b) => Included(Bytes::copy_from_slice(b.as_ref())),
+            Excluded(b) => Excluded(Bytes::copy_from_slice(b.as_ref())),
+            Unbounded => Unbounded,
+        };
+        let end = match range.end_bound() {
+            Included(b) => Included(Bytes::copy_from_slice(b.as_ref())),
+            Excluded(b) => Excluded(Bytes::copy_from_slice(b.as_ref())),
+            Unbounded => Unbounded,
+        };
+        let range = BytesRange::new(start, end);
         self.inner
-            .scan_with_options(BytesRange::from(range), options)
+            .scan_with_options(range, options)
             .await
             .map_err(Into::into)
     }
